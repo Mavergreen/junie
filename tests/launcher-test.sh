@@ -77,6 +77,13 @@ h_assert_contains "$bash_out" "user-bash-env" "junie-env.sh chains user BASH_ENV
 h_assert_contains "$bash_out" "$MG/agent-command-shims/bin:" "junie-env.sh prepends shims bin to PATH"
 unset JUNIE_MCP_LOCATIONS BASH_ENV
 
+out="$("$MG/junie/bin/junie" update --help)"
+h_assert_contains "$out" "usage: junie update" "junie update --help prints launcher usage"
+
+if "$MG/junie/bin/junie" update --bad >/dev/null 2>&1; then
+  h_fail "junie update must reject unknown flags"
+fi
+
 rm -rf "$MG/jdk25/bin"
 mkdir -p "$MG/jdk25/Contents/Home/bin"
 cat > "$MG/jdk25/Contents/Home/bin/java" <<'JAVA'

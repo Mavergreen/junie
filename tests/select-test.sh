@@ -33,5 +33,14 @@ JUNIE_VERSION="../bad"
 if (ju_choose) >/dev/null 2>&1; then
   h_fail "invalid JUNIE_VERSION must fail"
 fi
+unset JUNIE_VERSION
+
+ju_latest() { printf '%s\n' "4327.20"; }
+out="$(ju_update 2>&1)"
+h_assert_contains "$out" "Junie updated to 4327.20" "ju_update installs latest"
+h_assert_eq "$(cat "$JU_STATE/current")" "4327.20" "ju_update moves current"
+h_assert_eq "$(cat "$JU_VERSIONS/4327.20.jar")" "fetched-4327.20" "ju_update fetched latest"
+out="$(ju_update 2>&1)"
+h_assert_contains "$out" "already installed and patched" "ju_update is idempotent"
 
 h_done

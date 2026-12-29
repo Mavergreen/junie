@@ -1,0 +1,1 @@
+Intercept junie update in the launcher so it fetches, verifies, and patches the latest Junie release JAR instead of running the upstream updater.

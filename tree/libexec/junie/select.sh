@@ -19,6 +19,16 @@ ju_newest() {
   [ -z "$_ju_best" ] || printf '%s\n' "$_ju_best"
 }
 
+ju_set_current() {
+  _ju_ctmp="$JU_STATE/.current.$$"
+  if printf '%s\n' "$1" > "$_ju_ctmp" && mv -f "$_ju_ctmp" "$JU_STATE/current"; then
+    :
+  else
+    rm -f "$_ju_ctmp"
+    ju_die "could not update $JU_STATE/current"
+  fi
+}
+
 ju_choose() {
   mkdir -p "$JU_STATE" || ju_die "could not create $JU_STATE"
   _ju_pick=""
@@ -42,12 +52,21 @@ ju_choose() {
     ju_fetch "$_ju_pick"
   fi
 
-  _ju_ctmp="$JU_STATE/.current.$$"
-  if printf '%s\n' "$_ju_pick" > "$_ju_ctmp" && mv -f "$_ju_ctmp" "$JU_STATE/current"; then
-    :
-  else
-    rm -f "$_ju_ctmp"
-    ju_die "could not update $JU_STATE/current"
-  fi
+  ju_set_current "$_ju_pick"
   printf '%s\n' "$_ju_pick"
+}
+
+# spec: tests/launcher-test.sh -- intercept `junie update` so upstream's AutoUpdateService/ShimUpdater
+#       never overwrite the launcher shim or install an unpatched app bundle.
+ju_update() {
+  mkdir -p "$JU_STATE" || ju_die "could not create $JU_STATE"
+  _ju_target="$(ju_latest)" || exit 1
+  if [ -f "$JU_VERSIONS/$_ju_target.jar" ]; then
+    ju_set_current "$_ju_target"
+    ju_note "Junie $_ju_target is already installed and patched."
+  else
+    ju_fetch "$_ju_target"
+    ju_set_current "$_ju_target"
+    ju_note "Junie updated to $_ju_target."
+  fi
 }
