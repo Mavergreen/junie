@@ -1,0 +1,338 @@
+#!/usr/bin/perl
+# platform: macOS-only -- reads Junie Keychain credentials and queries Ingrazzio /auth/test via 10.9's curl and perl 5.16
+# spec: Purser Provider Protocol v1 (Mavergreen/purser DESIGN.md)
+use strict;
+use warnings;
+use B ();
+use Digest::SHA ();
+use Encode ();
+use IO::Select ();
+use IPC::Open3 ();
+use JSON::PP ();
+use MIME::Base64 ();
+use Symbol ();
+
+my $PROVIDER_NAME = 'Junie';
+my $API_URL = $ENV{PURSER_JUNIE_URL} || 'https://ingrazzio-cloud-prod.labs.jb.gg/auth/test';
+my $CURL = $ENV{PURSER_JUNIE_CURL} || '/usr/bin/curl';
+my $SECURITY = $ENV{PURSER_JUNIE_SECURITY} || '/usr/bin/security';
+my $VERSION = $ENV{PURSER_VERSION} || '0';
+my $HOME = $ENV{HOME} || '';
+my $KEYCHAIN_SERVICE = 'junie-cli';
+my $ACCOUNT_KEY = 'jb-account-stored';
+
+my $JSON = JSON::PP->new->utf8->canonical(1);
+
+sub emit_and_exit {
+    my ($obj, $rc) = @_;
+    print $JSON->encode($obj), "\n";
+    exit($rc || 0);
+}
+
+sub fail_msg {
+    my ($msg) = @_;
+    emit_and_exit({
+        version => 1,
+        name    => $PROVIDER_NAME,
+        status  => 'error',
+        message => $msg,
+    }, 0);
+}
+
+sub is_json_num {
+    my ($v) = @_;
+    return 0 if !defined($v) || ref($v);
+    my $flags = B::svref_2object(\$v)->FLAGS;
+    return 0 unless ($flags & (B::SVf_IOK() | B::SVf_NOK())) && !($flags & B::SVf_POK());
+    # Reject Inf/-Inf/NaN (JSON::PP 2.27200 accepts 1e309 / -1e309 as NOK)
+    return 0 unless ($v - $v) == 0;
+    return 1;
+}
+
+sub is_json_str {
+    my ($v) = @_;
+    return 0 if !defined($v) || ref($v);
+    my $flags = B::svref_2object(\$v)->FLAGS;
+    return ($flags & B::SVf_POK()) ? 1 : 0;
+}
+
+sub is_json_bool {
+    my ($v) = @_;
+    return JSON::PP::is_bool($v) ? 1 : 0;
+}
+
+sub decode_json_safe {
+    my ($raw) = @_;
+    return undef unless defined($raw) && length($raw);
+    my $doc = eval { $JSON->decode($raw) };
+    return $@ ? undef : $doc;
+}
+
+sub junie_home {
+    my $dir = $ENV{JUNIE_HOME};
+    $dir = "$HOME/.junie" unless defined($dir) && length($dir);
+    $dir =~ s{/+\z}{};
+    $dir = '/' unless length($dir);
+    return $dir;
+}
+
+sub keychain_account {
+    # spec: Junie 4327.12 MacOSKeychainStorage -- pathKey is SHA-256 of lowercased junieHome path string
+    my $home = Encode::decode_utf8(junie_home());
+    my $prefix = Digest::SHA::sha256_hex(Encode::encode_utf8(lc($home)));
+    return $prefix . $ACCOUNT_KEY;
+}
+
+sub drain_child {
+    my ($out, $err) = @_;
+    my $sel = IO::Select->new($out, $err);
+    my ($stdout, $stderr) = ('', '');
+    while (my @ready = $sel->can_read()) {
+        for my $fh (@ready) {
+            my $buf = '';
+            my $n = sysread($fh, $buf, 16384);
+            if (!defined($n) || $n == 0) {
+                $sel->remove($fh);
+                next;
+            }
+            if ($fh == $out) {
+                $stdout .= $buf;
+            } else {
+                $stderr .= $buf if length($stderr) < 65536;
+            }
+        }
+    }
+    return ($stdout, $stderr);
+}
+
+sub run_security {
+    my (@args) = @_;
+    my ($in, $out);
+    my $err = Symbol::gensym();
+    my $pid = eval { IPC::Open3::open3($in, $out, $err, $SECURITY, @args) };
+    return (-1, '') if $@ || !$pid;
+    close $in;
+    my ($stdout) = drain_child($out, $err);
+    close $out;
+    close $err;
+    waitpid($pid, 0);
+    my $rc = ($? == -1 || ($? & 127)) ? -1 : ($? >> 8);
+    return ($rc, $stdout);
+}
+
+sub decode_keychain_secret {
+    my ($secret) = @_;
+    $secret =~ s/\r?\n\z//;
+    return '' unless length($secret);
+    if ($secret =~ /\Ajunie\.b64:(.+)\z/s) {
+        return MIME::Base64::decode_base64($1);
+    }
+    if ($secret !~ /^\s*\{/ && $secret =~ /\A(?:[0-9A-Fa-f]{2})+\z/) {
+        return pack('H*', $secret);
+    }
+    return $secret;
+}
+
+sub read_tokens {
+    if (defined $ENV{JUNIE_API_KEY} && length $ENV{JUNIE_API_KEY}) {
+        return ('KEYCHAIN_BAD', undef) if $ENV{JUNIE_API_KEY} =~ /[\x00-\x1f\x7f]/;
+        return ('OK', [$ENV{JUNIE_API_KEY}]);
+    }
+    my $acct = keychain_account();
+    my ($rc) = run_security('find-generic-password', '-s', $KEYCHAIN_SERVICE, '-a', $acct);
+    # errSecItemNotFound is 44 on macOS; other non-zero codes mean locked/unavailable keychain
+    return ('NOT_SIGNED_IN', undef) if $rc == 44;
+    return ('KEYCHAIN', undef) if $rc != 0;
+
+    my ($wrc, $secret) = run_security('find-generic-password', '-s', $KEYCHAIN_SERVICE, '-a', $acct, '-w');
+    return ('KEYCHAIN', undef) if $wrc != 0;
+    $secret =~ s/\r?\n\z//;
+    return ('KEYCHAIN', undef) unless length($secret);
+
+    my $raw = decode_keychain_secret($secret);
+    my $doc = decode_json_safe($raw);
+    return ('KEYCHAIN_BAD', undef) unless ref($doc) eq 'HASH';
+
+    my @tokens;
+    if (is_json_str($doc->{simpleToken}) && length $doc->{simpleToken}) {
+        push @tokens, $doc->{simpleToken};
+    }
+    my $jba = $doc->{jbAccount};
+    if (ref($jba) eq 'HASH') {
+        if (is_json_str($jba->{id_token}) && length $jba->{id_token}) {
+            push @tokens, $jba->{id_token};
+        }
+        if (is_json_str($jba->{access_token}) && length $jba->{access_token}) {
+            push @tokens, $jba->{access_token};
+        }
+    }
+    return ('NOT_SIGNED_IN', undef) unless @tokens;
+    return ('OK', \@tokens);
+}
+
+sub has_ctl {
+    my ($s) = @_;
+    return (!defined($s) || $s =~ /[\x00-\x1f\x7f]/) ? 1 : 0;
+}
+
+sub curl_quote {
+    my ($s) = @_;
+    $s =~ s/\\/\\\\/g;
+    $s =~ s/"/\\"/g;
+    return '"' . $s . '"';
+}
+
+sub fetch_auth_info {
+    my ($token) = @_;
+    # curl -K - treats literal LF/CR as directive delimiters even inside double quotes
+    return ('UNEXPECTED', '') if has_ctl($API_URL) || has_ctl($token) || has_ctl($VERSION);
+    local $SIG{PIPE} = 'IGNORE';
+    my ($in, $out);
+    my $err = Symbol::gensym();
+    my $pid = eval {
+        IPC::Open3::open3(
+            $in, $out, $err,
+            $CURL, '-q', '-sS', '--max-time', '8', '-w', "\n%{http_code}", '-K', '-'
+        );
+    };
+    return ('OFFLINE', '') if $@ || !$pid;
+    my $cfg = "url = " . curl_quote($API_URL) . "\n"
+            . "header = " . curl_quote("Authorization: Bearer $token") . "\n"
+            . "header = \"Accept: application/json\"\n"
+            . "header = " . curl_quote("User-Agent: Purser/$VERSION") . "\n";
+    my $wrote = print {$in} $cfg;
+    my $closed = close $in;
+    my ($raw) = drain_child($out, $err);
+    close $out;
+    close $err;
+    waitpid($pid, 0);
+    return ('OFFLINE', '') if !$wrote || !$closed || $? != 0;
+
+    my ($body, $code) = $raw =~ /^(.*)\n([0-9]{3})\z/s;
+    return ('UNEXPECTED', '') unless defined $code;
+    $code += 0;
+    return ('OK', $body) if $code >= 200 && $code < 300;
+    return ('SIGN_IN_AGAIN', '') if $code == 401 || $code == 403;
+    return ('UNEXPECTED', '');
+}
+
+sub format_cost {
+    my ($v) = @_;
+    $v = 0.0 if !defined($v) || $v == 0;
+    return '0.00' if $v == 0;
+    my $abs = abs($v);
+    if ($abs >= 0.1) {
+        return sprintf('%.2f', $v);
+    }
+    if ($abs >= 0.001) {
+        return sprintf('%.4f', $v);
+    }
+    return sprintf('%.6f', $v);
+}
+
+sub format_balance {
+    my ($bal, $unit) = @_;
+    if (defined($unit) && $unit eq 'USD') {
+        my $sign = $bal < 0 ? '-' : '';
+        return $sign . '$' . format_cost(abs($bal));
+    }
+    if (defined($unit) && length($unit) && $unit ne 'CREDITS') {
+        return format_cost($bal) . ' ' . $unit;
+    }
+    # spec: Junie 4327.12 FormatCostKt.formatBalance -- non-USD (CREDITS) balances are scaled by 1/100000
+    my $scaled = $bal / 100000.0;
+    my $formatted = format_cost($scaled);
+    my $suffix = ($formatted =~ /\A1\.0+\z/) ? ' credit' : ' credits';
+    return $formatted . $suffix;
+}
+
+sub license_label {
+    my ($lt) = @_;
+    return 'Balance' unless defined($lt);
+    my $t = $lt;
+    $t =~ s/^\s+|\s+\z//g;
+    my $u = uc($t);
+    return 'Balance' if !length($u) || $u eq 'UNKNOWN' || $u eq 'NONE' || $u eq 'GZL';
+    return 'AI Pro' if $u eq 'AIP';
+    return 'AI Ultimate' if $u eq 'AIPU';
+    return 'AI Free' if $u eq 'AIF';
+    return 'Trial' if $u eq 'TRIAL';
+    return 'Junie EAP' if $u eq 'JUNP';
+    return substr($t, 0, 64);
+}
+
+sub status_to_error {
+    my ($st) = @_;
+    return 'Not signed in: run "junie" to sign in' if $st eq 'NOT_SIGNED_IN';
+    return 'Signed out or expired: run "junie" to sign in again' if $st eq 'SIGN_IN_AGAIN';
+    return "Junie's login is in the Keychain; allow access when asked" if $st eq 'KEYCHAIN';
+    return "Couldn't read Junie's saved login" if $st eq 'KEYCHAIN_BAD';
+    return "Couldn't reach JetBrains (offline?)" if $st eq 'OFFLINE';
+    return 'No active JetBrains AI license' if $st eq 'NO_LICENSE';
+    return 'Unexpected response from JetBrains';
+}
+
+my ($cred_st, $tokens) = read_tokens();
+fail_msg(status_to_error($cred_st)) if $cred_st ne 'OK';
+
+my ($status, $body) = ('SIGN_IN_AGAIN', '');
+for my $tok (@$tokens) {
+    ($status, $body) = fetch_auth_info($tok);
+    last if $status ne 'SIGN_IN_AGAIN';
+}
+fail_msg(status_to_error($status)) if $status ne 'OK';
+
+my $doc = decode_json_safe($body);
+fail_msg(status_to_error('UNEXPECTED')) unless ref($doc) eq 'HASH';
+
+my $active = $doc->{active};
+if (defined $active) {
+    fail_msg(status_to_error('UNEXPECTED')) unless is_json_bool($active);
+}
+
+my $lt = undef;
+if (defined $doc->{licenseType}) {
+    fail_msg(status_to_error('UNEXPECTED')) unless is_json_str($doc->{licenseType});
+    $lt = $doc->{licenseType};
+}
+
+my $unit = undef;
+if (defined $doc->{balanceUnit}) {
+    fail_msg(status_to_error('UNEXPECTED')) unless is_json_str($doc->{balanceUnit});
+    $unit = $doc->{balanceUnit};
+}
+
+my $has_bal = 0;
+my $bal = 0.0;
+if (defined $doc->{balanceLeft}) {
+    fail_msg(status_to_error('UNEXPECTED')) unless is_json_num($doc->{balanceLeft});
+    $has_bal = 1;
+    $bal = 0.0 + $doc->{balanceLeft};
+}
+
+my $lt_upper = defined($lt) ? uc($lt) : '';
+$lt_upper =~ s/^\s+|\s+\z//g;
+if ((defined($active) && !$active) || ($lt_upper eq 'NONE' && (!$has_bal || $bal <= 0))) {
+    fail_msg(status_to_error('NO_LICENSE'));
+}
+
+my $label = license_label($lt);
+my $detail = $has_bal ? format_balance($bal, $unit) : 'Balance unavailable';
+
+my $out = {
+    version => 1,
+    name    => $PROVIDER_NAME,
+    status  => 'ok',
+    windows => [
+        {
+            label  => $label,
+            detail => $detail,
+        },
+    ],
+};
+# spec: Ingrazzio /auth/test returns no maximum quota, so remaining_percent is only certain when balance is exhausted
+if ($has_bal && $bal <= 0) {
+    $out->{remaining_percent} = 0;
+}
+
+emit_and_exit($out, 0);

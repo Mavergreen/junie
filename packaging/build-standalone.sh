@@ -32,7 +32,7 @@ else
   echo "build-standalone: no committed git tree; staging tree/ as it is on disk" >&2
   cp -Rp "$REPO/tree/." "$T/"
 fi
-chmod 755 "$T/bin/junie"
+chmod 755 "$T/bin/junie" "$T/share/purser/providers/junie"
 # spec: shipyard scripts/derive_pkg_tree.sh -- the uninstall hook names the install location; only the pkg carries it
 rm -rf "$T/libexec/mavergreen"
 

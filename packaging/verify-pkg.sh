@@ -22,6 +22,7 @@ need() { [ -e "$1" ] || { echo "verify-pkg: payload lacks ${1#"$root"/}" >&2; ex
 needx() { need "$1"; [ -x "$1" ] || { echo "verify-pkg: ${1#"$root"/} is not executable" >&2; exit 1; }; }
 needx "$t/bin/junie"
 needx "$t/libexec/junie/drydock-macho-rewrite"
+needx "$t/share/purser/providers/junie"
 for m in lib fetch select env; do need "$t/libexec/junie/$m.sh"; done
 need "$t/libexec/mavergreen/pre-uninstall"
 need "$t/mavergreen.plist"
