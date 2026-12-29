@@ -1,0 +1,40 @@
+# Junie for Mavericks
+
+JetBrains' `junie` for Mac OS X 10.9 Mavericks.
+
+Well, actually, it's just a script named `junie` that does these things for you:
+
+- Verify `jdk25` is installed
+- Fetch and SHA-256-verify the official Junie release JAR from JetBrains' `update-info.jsonl`
+- Run it directly on `mavergreen-jdk-25` with update checks disabled
+
+## How to use
+
+```sh
+curl -fsSL https://github.com/Mavergreen/junie/releases/latest/download/install.sh | sh
+```
+
+That installs `recaulk`, `binary-backports`, and `jdk25` if needed, then unpacks the standalone archive in your home directory under `~/.local/share/junie` (or `$XDG_DATA_HOME/junie`) and links `~/.local/bin/junie`. Put `~/.local/bin` first on your `PATH`:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Run it again to update. To install the system-wide `.pkg` kept current by its Sparkle updater instead:
+
+```sh
+curl -fsSL https://github.com/Mavergreen/junie/releases/latest/download/install.sh | sh -s -- --pkg
+```
+
+For a shared `/usr/local/bin/junie` that prefers the current account's standalone install over the system `.pkg`, follow the command printed by `install.sh`.
+
+## Technical details
+
+The official Junie distribution for macOS targets modern macOS and bundles an incompatible JRE. This port:
+
+1. **Uses `mavergreen-jdk-25`**: executes the official Junie JAR directly with `java -jar` and `--enable-native-access=ALL-UNNAMED -Dapple.awt.UIElement=true`.
+2. **Skips upstream auto-updates**: sets `JUNIE_SKIP_UPDATE_CHECK=1` so Junie never replaces the managed JAR with an incompatible app bundle.
+3. **Leaves `binary-backports` to `jdk25`**: Junie's embedded `libjlinenative.jnilib` already targets 10.6 (SDK 10.10) and links only `libSystem.B.dylib`, and `jdk25` already requires `binary-backports` and runs its hook automatically on every native library load.
+4. **Known limitation**: Junie's embedded `mermaid-ascii` helper (Go 1.25.11, `minos 12.0`) fails to start on 10.9 (`Symbol not found: _clock_gettime`). Junie itself (`--version`, `--help`) runs cleanly.
+
+Builds use shipyard’s `x86_64` preset on Linux or macOS; release packaging and portable tests run on Linux, and installed launcher compatibility runs in a Mavericks VM.

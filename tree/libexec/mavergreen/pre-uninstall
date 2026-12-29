@@ -1,0 +1,11 @@
+#!/bin/sh
+# platform: macOS-only -- shipyard's uninstall hook runs on Mac OS X 10.9
+cat <<'MSG'
+Each user's home keeps what Junie for Mavericks put there, under ~/.local/share/junie (or under XDG_DATA_HOME, when you set it to an absolute path):
+  versions/ (downloaded Junie JARs)
+  state/ (the launcher's records, also used by the standalone archive: left in place)
+  ~/.local/bin/junie, when it is the link to the launcher (it now points at nothing)
+To remove them, each user runs:
+  rm -rf ~/.local/share/junie
+  [ "$(readlink ~/.local/bin/junie)" = /usr/local/mavergreen/bin/junie ] && rm -f ~/.local/bin/junie
+MSG

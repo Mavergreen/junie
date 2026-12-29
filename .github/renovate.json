@@ -1,0 +1,21 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "github>Mavergreen/shipyard"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The jdk25 the on-mavericks job installs in the 10.9 guest (and whose pkg pulls in binary-backports and recaulk): a Mavergreen/jdk-25 release tag, bare. CI-only: a bump changes no shipped byte and publishes nothing.",
+      "managerFilePatterns": [
+        "/^components/jdk25/version$/"
+      ],
+      "matchStrings": [
+        "^(?<currentValue>\\S+)\\s*$"
+      ],
+      "depNameTemplate": "Mavergreen/jdk-25",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\.(?<build>\\d+))?-mavericks\\.(?<revision>\\d+)$"
+    }
+  ]
+}

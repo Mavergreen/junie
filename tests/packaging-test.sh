@@ -1,0 +1,40 @@
+#!/bin/sh
+# platform: host-agnostic
+set -eu
+. "$(dirname "$0")/lib/harness.sh"
+# platform: 10.9 without the Command Line Tools (the on-mavericks guest) has only a stub git
+git --version >/dev/null 2>&1 || { echo "packaging-test: no working git here; the fixture repo needs one" >&2; exit 77; }
+h_setup
+
+out="$H/dist"
+R="$H/repo"
+mkdir -p "$out" "$R/build"
+cp -R "$H_REPO/packaging" "$H_REPO/tree" "$R/"
+cp "$H_REPO/build/msc.sh" "$R/build/"
+cp "$H_REPO/INGREDIENTS.md" "$H_REPO/LICENSE" "$H_REPO/README.md" "$R/"
+git -C "$R" init -q
+git -C "$R" add -A
+git -C "$R" -c user.name=test -c user.email=test@example.invalid -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qm fixture
+
+SOURCE_DATE_EPOCH=1767000000
+export SOURCE_DATE_EPOCH
+sa="$(sh "$R/packaging/build-standalone.sh" 20261229.1 "$out" 2>/dev/null)"
+[ -f "$sa" ] || h_fail "build-standalone.sh did not create $sa"
+
+list="$(tar -tzf "$sa")"
+h_assert_contains "$list" "junie-20261229.1/bin/junie" "archive contains launcher"
+h_assert_contains "$list" "junie-20261229.1/libexec/junie/lib.sh" "archive contains lib.sh"
+h_assert_contains "$list" "junie-20261229.1/libexec/junie/fetch.sh" "archive contains fetch.sh"
+h_assert_contains "$list" "junie-20261229.1/libexec/junie/select.sh" "archive contains select.sh"
+h_assert_contains "$list" "junie-20261229.1/libexec/junie/env.sh" "archive contains env.sh"
+h_assert_contains "$list" "junie-20261229.1/share/junie/requires" "archive contains requires"
+h_assert_contains "$list" "junie-20261229.1/share/doc/junie/LICENSE" "archive contains LICENSE"
+h_assert_contains "$list" "junie-20261229.1/share/doc/junie/README.md" "archive contains README.md"
+h_assert_not_contains "$list" "libexec/mavergreen" "archive excludes pkg-only pre-uninstall"
+h_assert_not_contains "$list" "deps/" "archive carries no deps/"
+h_assert_not_contains "$list" "/._" "archive carries no AppleDouble files"
+
+req="$(tar -xzOf "$sa" junie-20261229.1/share/junie/requires)"
+h_assert_contains "$req" "jdk25 https://github.com/Mavergreen/jdk-25/releases/latest" "requires names jdk25"
+
+h_done

@@ -1,0 +1,43 @@
+#!/bin/sh
+# platform: macOS-only -- runs Junie on Mac OS X 10.9 with jdk25
+set -eu
+
+_ju_s="$0"
+_ju_n=0
+while [ -L "$_ju_s" ]; do
+  _ju_n=$((_ju_n+1))
+  [ "$_ju_n" -le 40 ] || { echo "junie: too many symlinks: $0" >&2; exit 1; }
+  _ju_t="$(readlink "$_ju_s")"
+  case "$_ju_t" in
+    /*) _ju_s="$_ju_t" ;;
+    *) _ju_s="$(dirname "$_ju_s")/$_ju_t" ;;
+  esac
+done
+_ju_x="$(CDPATH= cd -P "$(dirname "$_ju_s")" && pwd -P)/../libexec/junie" || exit 1
+for _ju_m in lib fetch select env; do
+  . "$_ju_x/$_ju_m.sh" || exit 1
+done
+
+ju_init "$0"
+
+[ -f "$JU_TREE/share/junie/requires" ] || ju_die "missing $JU_TREE/share/junie/requires"
+while read -r _ju_short _ju_url _ju_min || [ -n "$_ju_short" ]; do
+  [ -n "$_ju_short" ] || continue
+  _ju_reqdir="$(ju_product_dir "$_ju_short")"
+  [ -d "$JU_TREE/deps/$_ju_short" ] || [ -f "$_ju_reqdir/mavergreen.plist" ] \
+    || ju_die "$_ju_short is not installed; get it from ${_ju_url:-https://github.com/Mavergreen}"
+done < "$JU_TREE/share/junie/requires"
+
+_ju_v="$(ju_choose)" || exit 1
+_ju_jar="$JU_VERSIONS/$_ju_v.jar"
+
+ju_setup_env
+
+# platform: upstream junie.cfg sets --enable-native-access=ALL-UNNAMED and -Dapple.awt.UIElement=true;
+#           jvm.options sets -Xms256m and -Xmx2g. Update checks are disabled via JUNIE_SKIP_UPDATE_CHECK
+#           in env.sh so upstream never replaces the managed JAR with an incompatible app bundle.
+exec "$JAVA_HOME/bin/java" \
+  -Xms256m -Xmx2g \
+  --enable-native-access=ALL-UNNAMED \
+  -Dapple.awt.UIElement=true \
+  -jar "$_ju_jar" "$@"
