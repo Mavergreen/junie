@@ -144,7 +144,7 @@ main() {
 
   plan=""
   # spec: tests/install-standalone-test.sh -- jdk-25 releases name their pkg jdk-<version>.pkg while the installed product directory is jdk25
-  triples="recaulk:recaulk:recaulk binary-backports:binary-backports:binary-backports jdk25:jdk-25:jdk"
+  triples="recaulk:recaulk:recaulk binary-backports:binary-backports:binary-backports jdk25:jdk-25:jdk computer-use-macosx:computer-use-macosx:computer-use-macosx agent-command-shims:agent-command-shims:agent-command-shims"
   [ "$mode" = archive ] || triples="$triples junie:junie:junie"
   for triple in $triples; do
     short="${triple%%:*}"; rest="${triple#*:}"; repo="${rest%%:*}"; prefix="${rest#*:}"

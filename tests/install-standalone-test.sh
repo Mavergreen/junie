@@ -25,6 +25,8 @@ make_repo() {
 make_repo recaulk recaulk-20261225.2.pkg pkg-recaulk
 make_repo binary-backports binary-backports-20261222.10.pkg pkg-bb
 make_repo jdk-25 jdk-25.0.5.1-mavericks.29.pkg pkg-jdk
+make_repo computer-use-macosx computer-use-macosx-20261214.2.pkg pkg-cum
+make_repo agent-command-shims agent-command-shims-20261227.2.pkg pkg-shims
 make_repo junie junie-20261229.1.pkg pkg-junie
 cp "$H/sa.tar.gz" "$H/releases/junie/releases/latest/download/junie-20261229.1-macos-x86_64.tar.gz"
 printf '%s  %s\n' "$SA_SHA" "junie-20261229.1-macos-x86_64.tar.gz" \
@@ -80,6 +82,8 @@ log_txt="$(cat "$LOG")"
 h_assert_contains "$log_txt" "recaulk-20261225.2.pkg" "installs recaulk"
 h_assert_contains "$log_txt" "binary-backports-20261222.10.pkg" "installs binary-backports"
 h_assert_contains "$log_txt" "jdk-25.0.5.1-mavericks.29.pkg" "installs jdk-25 with jdk- prefix"
+h_assert_contains "$log_txt" "computer-use-macosx-20261214.2.pkg" "installs computer-use-macosx"
+h_assert_contains "$log_txt" "agent-command-shims-20261227.2.pkg" "installs agent-command-shims"
 h_assert_not_contains "$log_txt" "junie-20261229.1.pkg" "standalone mode skips junie pkg"
 
 mkdir -p "$H/shared"

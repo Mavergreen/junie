@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "computer-use-macosx": {
+      "command": "@computer-use-macosx@/bin/computer-use-macosx",
+      "args": [],
+      "env": {}
+    }
+  }
+}

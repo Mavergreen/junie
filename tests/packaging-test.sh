@@ -33,6 +33,8 @@ h_assert_contains "$list" "junie-20261229.1/libexec/junie/select.sh" "archive co
 h_assert_contains "$list" "junie-20261229.1/libexec/junie/env.sh" "archive contains env.sh"
 h_assert_contains "$list" "junie-20261229.1/share/junie/requires" "archive contains requires"
 h_assert_contains "$list" "junie-20261229.1/share/junie/mermaid-ascii.recipe" "archive contains mermaid-ascii recipe"
+h_assert_contains "$list" "junie-20261229.1/share/junie/junie-env.sh" "archive contains junie-env.sh"
+h_assert_contains "$list" "junie-20261229.1/share/junie/mcp/computer-use-macosx.json" "archive contains computer-use-macosx mcp config"
 h_assert_contains "$list" "junie-20261229.1/share/doc/junie/LICENSE" "archive contains LICENSE"
 h_assert_contains "$list" "junie-20261229.1/share/doc/junie/README.md" "archive contains README.md"
 h_assert_not_contains "$list" "libexec/mavergreen" "archive excludes pkg-only pre-uninstall"
@@ -42,5 +44,7 @@ h_assert_not_contains "$list" "/._" "archive carries no AppleDouble files"
 req="$(tar -xzOf "$sa" junie-20261229.1/share/junie/requires)"
 h_assert_contains "$req" "recaulk https://github.com/Mavergreen/recaulk/releases/latest" "requires names recaulk"
 h_assert_contains "$req" "jdk25 https://github.com/Mavergreen/jdk-25/releases/latest" "requires names jdk25"
+h_assert_contains "$req" "computer-use-macosx https://github.com/Mavergreen/computer-use-macosx/releases/latest" "requires names computer-use-macosx"
+h_assert_contains "$req" "agent-command-shims>=20261214.2 https://github.com/Mavergreen/agent-command-shims/releases/latest" "requires names agent-command-shims"
 
 h_done

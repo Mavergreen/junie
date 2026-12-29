@@ -14,6 +14,8 @@ Verified present before launch (`share/junie/requires`); installed as `.pkg` pre
 
 - recaulk
 - jdk25
+- computer-use-macosx: Junie's MCP server for driving the Mac, registered through `JUNIE_MCP_LOCATIONS` using a rendered `share/junie/mcp/computer-use-macosx.json` so user entries in `~/.junie/mcp/mcp.json` still take precedence.
+- agent-command-shims: the GNU-style commands Junie's bash tool expects on 10.9 (`sed -i`, `head -n -1`, `timeout`), sourced via `BASH_ENV` from `share/junie/junie-env.sh` into `agent-command-shims/share/agent-command-shims/env.sh` (floor `20261214.2`, its first release).
 
 ## Build ingredients
 
@@ -23,7 +25,7 @@ Verified present before launch (`share/junie/requires`); installed as `.pkg` pre
 | `drydock-macho-rewrite`, thinned to x86_64, which patches Junie's embedded `mermaid-ascii` on the user's Mac | `components/drydock/version`, verified against its release's `SHA256SUMS` at package time | ✅ custom manager, `github-releases` on `Mavergreen/drydock` | a bump repackages via `.N+1` |
 | MacOSX10.9 SDK, CMake modules, compat guard, packaging and signing scripts | `Mavergreen/shipyard@v1` | ✅ github-actions manager tracks the tag | `@v1` moves without the pin changing, so nothing repackages by itself |
 | Sparkle, in the updater | shipyard's `fetch_sparkle_framework.sh`, pinned by hash there | ❌ untrackable here: shipyard owns that pin | follows shipyard |
-| jdk25, CI only: the runtime `tests/smoke-mavericks.sh` runs Junie with in the 10.9 guest (and whose `.pkg` pulls in `binary-backports` and `recaulk`) | `components/jdk25/version`, a `Mavergreen/jdk-25` release tag | ✅ custom manager, `github-releases` with `-mavericks.N` versioning | CI tests against the new jdk25; nothing is shipped from it, so nothing republishes |
+| jdk25, computer-use-macosx and agent-command-shims, CI only: installed in the 10.9 guest before junie, which requires them (`jdk25` also pulls in `binary-backports` and `recaulk`) | `components/jdk25/version`, `components/computer-use-macosx/version`, `components/agent-command-shims/version`, their `Mavergreen/` release tags | ✅ custom managers, `github-releases` | CI tests against the new version; nothing is shipped from them, so nothing republishes |
 
 ## Versioning
 

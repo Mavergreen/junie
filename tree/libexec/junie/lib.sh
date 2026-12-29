@@ -51,6 +51,8 @@ ju_product_dir() {
     case "$_ju_pdir_name" in
       recaulk) printf '%s\n' "${MAVERGREEN_INSTALL_ROOT-}/usr/local/mavergreen/recaulk" ;;
       jdk25) printf '%s\n' "${MAVERGREEN_INSTALL_ROOT-}/usr/local/mavergreen/jdk25" ;;
+      computer-use-macosx) printf '%s\n' "${MAVERGREEN_INSTALL_ROOT-}/usr/local/mavergreen/computer-use-macosx" ;;
+      agent-command-shims) printf '%s\n' "${MAVERGREEN_INSTALL_ROOT-}/usr/local/mavergreen/agent-command-shims" ;;
       *) return 1 ;;
     esac
   fi

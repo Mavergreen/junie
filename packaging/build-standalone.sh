@@ -65,7 +65,8 @@ sh "$SHIPYARD_SCRIPTS/stage_standalone.sh" "$ROOT" junie "$V" x86_64 "$OUT" >&2
   printf '  <key>product</key>\n  <string>junie</string>\n  <key>requires</key>\n  <array>\n'
   while read -r short _url min || [ -n "$short" ]; do
     [ -n "$short" ] || continue
-    printf '    <string>%s</string>\n' "$short${min:+&gt;=$min}"
+    _esc="$(printf '%s' "$short${min:+>=$min}" | sed 's/>/\&gt;/g')"
+    printf '    <string>%s</string>\n' "$_esc"
   done < "$T/share/junie/requires"
   printf '  </array>\n</dict>\n</plist>\n'
 } > "$work/mavergreen.plist"

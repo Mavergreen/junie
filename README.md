@@ -14,7 +14,7 @@ Well, actually, it's just a script named `junie` that does these things for you:
 curl -fsSL https://github.com/Mavergreen/junie/releases/latest/download/install.sh | sh
 ```
 
-That installs `recaulk`, `binary-backports`, and `jdk25` if needed, then unpacks the standalone archive in your home directory under `~/.local/share/junie` (or `$XDG_DATA_HOME/junie`) and links `~/.local/bin/junie`. Put `~/.local/bin` first on your `PATH`:
+That installs `recaulk`, `binary-backports`, `jdk25`, `computer-use-macosx`, and `agent-command-shims` if needed, then unpacks the standalone archive in your home directory under `~/.local/share/junie` (or `$XDG_DATA_HOME/junie`) and links `~/.local/bin/junie`. Put `~/.local/bin` first on your `PATH`:
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
@@ -36,5 +36,6 @@ The official Junie distribution for macOS targets modern macOS and bundles an in
 2. **Skips upstream auto-updates**: sets `JUNIE_SKIP_UPDATE_CHECK=1` so Junie never replaces the managed JAR with an incompatible app bundle.
 3. **Patches embedded `mermaid-ascii`**: at fetch time, `fetch.sh` rewrites the JAR's `mermaid-ascii/Darwin_x86_64/mermaid-ascii` (Go 1.25.11, `minos 12.0`) with `drydock-macho-rewrite` against `recaulk`'s `libRecaulkSystem.dylib`, lowering `minos` to `10.9` and redirecting `_SecTrustCopyCertificateChain` and `_SecTrustEvaluateWithError`, so ASCII Mermaid rendering works on 10.9.
 4. **Leaves `binary-backports` to `jdk25`**: Junie's embedded `libjlinenative.jnilib` already targets 10.6 (SDK 10.10) and links only `libSystem.B.dylib`, and `jdk25` already requires `binary-backports` and runs its hook automatically on every native library load.
+5. **Wires `computer-use-macosx` and `agent-command-shims`**: registers `computer-use-macosx` via `JUNIE_MCP_LOCATIONS` (so user entries in `~/.junie/mcp/mcp.json` still take precedence) and prepends `agent-command-shims/bin` for Junie's non-interactive `bash -c` commands via `BASH_ENV` (`share/junie/junie-env.sh`), leaving interactive shells unchanged.
 
 Builds use shipyard’s `x86_64` preset on Linux or macOS; release packaging and portable tests run on Linux, and installed launcher compatibility runs in a Mavericks VM.

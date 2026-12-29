@@ -23,9 +23,10 @@ ju_init "$0"
 [ -f "$JU_TREE/share/junie/requires" ] || ju_die "missing $JU_TREE/share/junie/requires"
 while read -r _ju_short _ju_url _ju_min || [ -n "$_ju_short" ]; do
   [ -n "$_ju_short" ] || continue
-  _ju_reqdir="$(ju_product_dir "$_ju_short")"
-  [ -d "$JU_TREE/deps/$_ju_short" ] || [ -f "$_ju_reqdir/mavergreen.plist" ] \
-    || ju_die "$_ju_short is not installed; get it from ${_ju_url:-https://github.com/Mavergreen}"
+  _ju_reqname="${_ju_short%%>=*}"
+  _ju_reqdir="$(ju_product_dir "$_ju_reqname")" || ju_die "unknown requirement: $_ju_reqname"
+  [ -d "$JU_TREE/deps/$_ju_reqname" ] || [ -f "$_ju_reqdir/mavergreen.plist" ] \
+    || ju_die "$_ju_reqname is not installed; get it from ${_ju_url:-https://github.com/Mavergreen}"
 done < "$JU_TREE/share/junie/requires"
 
 _ju_v="$(ju_choose)" || exit 1

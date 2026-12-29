@@ -29,6 +29,32 @@
       "depNameTemplate": "Mavergreen/jdk-25",
       "datasourceTemplate": "github-releases",
       "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\.(?<build>\\d+))?-mavericks\\.(?<revision>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "The computer-use-macosx the on-mavericks job installs in the 10.9 guest before junie, which requires it. CI-only: a bump changes no shipped byte and publishes nothing. Its releases are dated, YYYYMMDD.N.",
+      "managerFilePatterns": [
+        "/^components/computer-use-macosx/version$/"
+      ],
+      "matchStrings": [
+        "^(?<currentValue>\\S+)\\s*$"
+      ],
+      "depNameTemplate": "Mavergreen/computer-use-macosx",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "regex:^(?<major>\\d{8})\\.(?<minor>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "The agent-command-shims the on-mavericks job installs in the 10.9 guest before junie, which requires it. CI-only: a bump changes no shipped byte and publishes nothing. Its releases are dated, YYYYMMDD.N.",
+      "managerFilePatterns": [
+        "/^components/agent-command-shims/version$/"
+      ],
+      "matchStrings": [
+        "^(?<currentValue>\\S+)\\s*$"
+      ],
+      "depNameTemplate": "Mavergreen/agent-command-shims",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "regex:^(?<major>\\d{8})\\.(?<minor>\\d+)$"
     }
   ]
 }

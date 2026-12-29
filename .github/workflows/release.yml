@@ -196,7 +196,8 @@ jobs:
           set -eu
           pin() { tr -d '[:space:]' < "components/$1/version"; }
           sh "$SHIPYARD_SCRIPTS/install-products.sh" --fetch-to deps \
-            "jdk25@$(pin jdk25)"
+            "jdk25@$(pin jdk25)" "computer-use-macosx@$(pin computer-use-macosx)" \
+            "agent-command-shims@$(pin agent-command-shims)"
           cp -R "$SHIPYARD_SCRIPTS" .shipyard-scripts
           git log -1 --format=%ct > deps/source-date-epoch
           ls deps dist
