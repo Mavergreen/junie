@@ -11,6 +11,14 @@ chmod +x "$MG/junie/bin/junie"
 export MAVERGREEN_INSTALL_ROOT="$H/empty"
 
 out="$("$MG/junie/bin/junie" --version 2>&1 || true)"
+h_assert_contains "$out" "recaulk is not installed" "missing recaulk message"
+h_assert_contains "$out" "https://github.com/Mavergreen/recaulk/releases/latest" "missing recaulk URL"
+
+mkdir -p "$MG/recaulk/lib"
+printf '20261225.2\n' > "$MG/recaulk/mavergreen.plist"
+printf 'recaulk\n' > "$MG/recaulk/lib/libRecaulkSystem.dylib"
+
+out="$("$MG/junie/bin/junie" --version 2>&1 || true)"
 h_assert_contains "$out" "jdk25 is not installed" "missing jdk25 message"
 h_assert_contains "$out" "https://github.com/Mavergreen/jdk-25/releases/latest" "missing jdk25 URL"
 

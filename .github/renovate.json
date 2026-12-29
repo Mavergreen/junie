@@ -6,6 +6,19 @@
   "customManagers": [
     {
       "customType": "regex",
+      "description": "drydock-macho-rewrite, thinned to x86_64 and carried in libexec/junie to patch Junie's embedded mermaid-ascii. Declared state: a bump repackages.",
+      "managerFilePatterns": [
+        "/^components/drydock/version$/"
+      ],
+      "matchStrings": [
+        "^(?<currentValue>.+?)\\s*$"
+      ],
+      "depNameTemplate": "Mavergreen/drydock",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
       "description": "The jdk25 the on-mavericks job installs in the 10.9 guest (and whose pkg pulls in binary-backports and recaulk): a Mavergreen/jdk-25 release tag, bare. CI-only: a bump changes no shipped byte and publishes nothing.",
       "managerFilePatterns": [
         "/^components/jdk25/version$/"

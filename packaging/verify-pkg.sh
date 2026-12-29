@@ -21,16 +21,17 @@ t="$root/usr/local/mavergreen/junie"
 need() { [ -e "$1" ] || { echo "verify-pkg: payload lacks ${1#"$root"/}" >&2; exit 1; }; }
 needx() { need "$1"; [ -x "$1" ] || { echo "verify-pkg: ${1#"$root"/} is not executable" >&2; exit 1; }; }
 needx "$t/bin/junie"
+needx "$t/libexec/junie/drydock-macho-rewrite"
 for m in lib fetch select env; do need "$t/libexec/junie/$m.sh"; done
 need "$t/libexec/mavergreen/pre-uninstall"
 need "$t/mavergreen.plist"
-need "$t/share/junie/requires"
+for f in requires mermaid-ascii.recipe; do need "$t/share/junie/$f"; done
 for f in LICENSE README.md; do need "$t/share/doc/junie/$f"; done
 need "$root/$app"
 [ ! -e "$t/deps" ] || { echo "verify-pkg: payload carries ${t#"$root"/}/deps" >&2; exit 1; }
 for f in $(ls -A "$t/share/junie"); do
   case "$f" in
-    requires) ;;
+    requires|mermaid-ascii.recipe) ;;
     *) echo "verify-pkg: share/junie holds unexpected file: $f" >&2; exit 1 ;;
   esac
 done

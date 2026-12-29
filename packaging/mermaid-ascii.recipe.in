@@ -1,0 +1,5 @@
+minos         at-most  10.9
+load-command  delete   codesig
+dylib         replace  /usr/lib/libSystem.B.dylib  @recaulk@/lib/libRecaulkSystem.dylib
+import        redirect _SecTrustCopyCertificateChain /System/Library/Frameworks/Security.framework/Versions/A/Security @recaulk@/lib/libRecaulkSystem.dylib
+import        redirect _SecTrustEvaluateWithError /System/Library/Frameworks/Security.framework/Versions/A/Security @recaulk@/lib/libRecaulkSystem.dylib

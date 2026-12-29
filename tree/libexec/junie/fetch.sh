@@ -45,6 +45,50 @@ ju_version_info() {
   printf '%s\n' "$_ju_ui" | ju_manifest_query "$_ju_v"
 }
 
+# spec: INGREDIENTS.md -- Junie embeds mermaid-ascii (Go 1.25.11, minos 12.0), run as a subprocess rather
+#       than loaded by jdk25's binary-backports hook. Patch it once at fetch time against Recaulk.
+ju_patch_mermaid() {
+  _ju_pjar="$1"
+  _ju_pwork="$2"
+  _ju_entry="mermaid-ascii/Darwin_x86_64/mermaid-ascii"
+  unzip -l "$_ju_pjar" "$_ju_entry" >/dev/null 2>&1 || return 0
+
+  _ju_dd="${JUNIE_DRYDOCK_BINARY:-$JU_TREE/libexec/junie/drydock-macho-rewrite}"
+  [ -x "$_ju_dd" ] || ju_die "missing drydock-macho-rewrite at $_ju_dd"
+  _ju_recipe="$JU_TREE/share/junie/mermaid-ascii.recipe"
+  [ -f "$_ju_recipe" ] || ju_die "missing mermaid-ascii recipe at $_ju_recipe"
+  _ju_recaulk="$(ju_product_dir recaulk)" || ju_die "cannot locate recaulk"
+  [ -f "$_ju_recaulk/lib/libRecaulkSystem.dylib" ] || ju_die "missing $_ju_recaulk/lib/libRecaulkSystem.dylib"
+
+  ju_note "patching embedded mermaid-ascii for Mac OS X 10.9..."
+  mkdir -p "$_ju_pwork/mermaid"
+  unzip -q "$_ju_pjar" "$_ju_entry" -d "$_ju_pwork/mermaid" || ju_die "could not extract $_ju_entry from JAR"
+  _ju_min="$_ju_pwork/mermaid/$_ju_entry"
+  _ju_mout="$_ju_pwork/mermaid/mermaid-ascii.patched"
+
+  # platform: Go's internal linker omits MH_TWOLEVEL (0x80) even when bind opcodes carry library ordinals;
+  #           drydock redirect.c:289 refuses import redirect without it. Retire when drydock accepts it.
+  /usr/bin/perl -e '
+    my $p = shift @ARGV;
+    open my $f, "+<", $p or die "open $p: $!\n";
+    binmode $f;
+    my $hdr;
+    read($f, $hdr, 28) == 28 or die "short header\n";
+    my ($magic, $flags) = (unpack("V", substr($hdr, 0, 4)), unpack("V", substr($hdr, 24, 4)));
+    $magic == 0xfeedfacf or die sprintf("unexpected magic 0x%x\n", $magic);
+    seek($f, 24, 0) or die "seek: $!\n";
+    print $f pack("V", $flags | 0x80) or die "write: $!\n";
+    close $f or die "close: $!\n";
+  ' "$_ju_min" || ju_die "could not set MH_TWOLEVEL on mermaid-ascii"
+
+  sed "s|@recaulk@|$_ju_recaulk|g" "$_ju_recipe" > "$_ju_pwork/mermaid/recipe"
+  "$_ju_dd" "$_ju_min" "$_ju_mout" < "$_ju_pwork/mermaid/recipe" > "$_ju_pwork/mermaid/drydock.log" 2>&1 \
+    || { tail -n 10 "$_ju_pwork/mermaid/drydock.log" >&2; ju_die "drydock failed patching mermaid-ascii"; }
+  chmod 755 "$_ju_mout"
+  mv -f "$_ju_mout" "$_ju_min"
+  (cd "$_ju_pwork/mermaid" && zip -q "$_ju_pjar" "$_ju_entry") || ju_die "could not update $_ju_entry in JAR"
+}
+
 ju_fetch() {
   _ju_fv="$1"
   ju_is_version "$_ju_fv" || ju_die "invalid Junie version: $_ju_fv"
@@ -94,7 +138,9 @@ ju_fetch() {
   [ -n "$_ju_jar" ] || { rm -rf "$_ju_work"; ju_die "could not find junie-*.jar in Junie $_ju_fv zip"; }
 
   _ju_tmpjar="$JU_VERSIONS/.$_ju_fv.jar.$$"
-  cp "$_ju_jar" "$_ju_tmpjar" && chmod 644 "$_ju_tmpjar" && mv -f "$_ju_tmpjar" "$JU_VERSIONS/$_ju_fv.jar" \
+  cp "$_ju_jar" "$_ju_tmpjar" || { rm -f "$_ju_tmpjar"; rm -rf "$_ju_work"; ju_die "could not stage Junie $_ju_fv JAR in $JU_VERSIONS"; }
+  ju_patch_mermaid "$_ju_tmpjar" "$_ju_work" || { rm -f "$_ju_tmpjar"; rm -rf "$_ju_work"; exit 1; }
+  chmod 644 "$_ju_tmpjar" && mv -f "$_ju_tmpjar" "$JU_VERSIONS/$_ju_fv.jar" \
     || { rm -f "$_ju_tmpjar"; rm -rf "$_ju_work"; ju_die "could not install Junie $_ju_fv JAR into $JU_VERSIONS"; }
   rm -rf "$_ju_work"
   ju_note "Junie $_ju_fv installed at $JU_VERSIONS/$_ju_fv.jar"

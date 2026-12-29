@@ -35,6 +35,19 @@ fi
 chmod 755 "$T/bin/junie"
 # spec: shipyard scripts/derive_pkg_tree.sh -- the uninstall hook names the install location; only the pkg carries it
 rm -rf "$T/libexec/mavergreen"
+
+install -d "$T/libexec/junie" "$T/share/junie"
+if [ -n "${JUNIE_DRYDOCK_BINARY:-}" ]; then
+  [ -x "$JUNIE_DRYDOCK_BINARY" ] || die "JUNIE_DRYDOCK_BINARY ($JUNIE_DRYDOCK_BINARY) is not executable"
+  cp "$JUNIE_DRYDOCK_BINARY" "$T/libexec/junie/drydock-macho-rewrite"
+  chmod 755 "$T/libexec/junie/drydock-macho-rewrite"
+else
+  sh "$SHIPYARD_SCRIPTS/fetch_product_tar.sh" --platform macos-universal --thin x86_64 drydock \
+    "$(tr -d '[:space:]' < "$REPO/components/drydock/version")" "$work/drydock" >&2
+  cp "$work/drydock/bin/drydock-macho-rewrite" "$T/libexec/junie/drydock-macho-rewrite"
+  chmod 755 "$T/libexec/junie/drydock-macho-rewrite"
+fi
+install -m 0644 "$REPO/packaging/mermaid-ascii.recipe.in" "$T/share/junie/mermaid-ascii.recipe"
 install -m 0644 "$REPO/LICENSE" "$REPO/README.md" "$T/share/doc/junie/"
 
 find "$ROOT" -name '._*' -delete

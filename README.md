@@ -34,7 +34,7 @@ The official Junie distribution for macOS targets modern macOS and bundles an in
 
 1. **Uses `mavergreen-jdk-25`**: executes the official Junie JAR directly with `java -jar` and `--enable-native-access=ALL-UNNAMED -Dapple.awt.UIElement=true`.
 2. **Skips upstream auto-updates**: sets `JUNIE_SKIP_UPDATE_CHECK=1` so Junie never replaces the managed JAR with an incompatible app bundle.
-3. **Leaves `binary-backports` to `jdk25`**: Junie's embedded `libjlinenative.jnilib` already targets 10.6 (SDK 10.10) and links only `libSystem.B.dylib`, and `jdk25` already requires `binary-backports` and runs its hook automatically on every native library load.
-4. **Known limitation**: Junie's embedded `mermaid-ascii` helper (Go 1.25.11, `minos 12.0`) fails to start on 10.9 (`Symbol not found: _clock_gettime`). Junie itself (`--version`, `--help`) runs cleanly.
+3. **Patches embedded `mermaid-ascii`**: at fetch time, `fetch.sh` rewrites the JAR's `mermaid-ascii/Darwin_x86_64/mermaid-ascii` (Go 1.25.11, `minos 12.0`) with `drydock-macho-rewrite` against `recaulk`'s `libRecaulkSystem.dylib`, lowering `minos` to `10.9` and redirecting `_SecTrustCopyCertificateChain` and `_SecTrustEvaluateWithError`, so ASCII Mermaid rendering works on 10.9.
+4. **Leaves `binary-backports` to `jdk25`**: Junie's embedded `libjlinenative.jnilib` already targets 10.6 (SDK 10.10) and links only `libSystem.B.dylib`, and `jdk25` already requires `binary-backports` and runs its hook automatically on every native library load.
 
 Builds use shipyard’s `x86_64` preset on Linux or macOS; release packaging and portable tests run on Linux, and installed launcher compatibility runs in a Mavericks VM.

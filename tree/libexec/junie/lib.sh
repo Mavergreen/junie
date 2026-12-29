@@ -49,6 +49,7 @@ ju_product_dir() {
     printf '%s\n' "$JU_MG/$_ju_pdir_name"
   else
     case "$_ju_pdir_name" in
+      recaulk) printf '%s\n' "${MAVERGREEN_INSTALL_ROOT-}/usr/local/mavergreen/recaulk" ;;
       jdk25) printf '%s\n' "${MAVERGREEN_INSTALL_ROOT-}/usr/local/mavergreen/jdk25" ;;
       *) return 1 ;;
     esac
