@@ -44,7 +44,7 @@ sub is_json_num {
     return 0 if !defined($v) || ref($v);
     my $flags = B::svref_2object(\$v)->FLAGS;
     return 0 unless ($flags & (B::SVf_IOK() | B::SVf_NOK())) && !($flags & B::SVf_POK());
-    # Reject Inf/-Inf/NaN (JSON::PP 2.27200 accepts 1e309 / -1e309 as NOK)
+    # platform: JSON::PP 2.27200 accepts 1e309 / -1e309 as NOK (Inf / -Inf)
     return 0 unless ($v - $v) == 0;
     return 1;
 }
@@ -140,7 +140,7 @@ sub read_tokens {
     }
     my $acct = keychain_account();
     my ($rc) = run_security('find-generic-password', '-s', $KEYCHAIN_SERVICE, '-a', $acct);
-    # errSecItemNotFound is 44 on macOS; other non-zero codes mean locked/unavailable keychain
+    # platform: macOS security returns 44 for errSecItemNotFound; other non-zero codes mean locked/unavailable keychain
     return ('NOT_SIGNED_IN', undef) if $rc == 44;
     return ('KEYCHAIN', undef) if $rc != 0;
 
@@ -184,7 +184,7 @@ sub curl_quote {
 
 sub fetch_auth_info {
     my ($token) = @_;
-    # curl -K - treats literal LF/CR as directive delimiters even inside double quotes
+    # platform: curl 7.30 -K - treats literal LF/CR as directive delimiters even inside double quotes
     return ('UNEXPECTED', '') if has_ctl($API_URL) || has_ctl($token) || has_ctl($VERSION);
     local $SIG{PIPE} = 'IGNORE';
     my ($in, $out);

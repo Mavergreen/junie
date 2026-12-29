@@ -70,7 +70,6 @@ reset_fake() {
         "$H/curl.out" "$H/curl.code" "$H"/curl.out.* "$H"/curl.code.*
 }
 
-# Live Ingrazzio /auth/test zero-balance AIP response with junie.b64: Keychain entry
 reset_fake
 printf '{"jbAccount":{"id_token":"tok-id","access_token":"tok-access"}}' | b64_secret > "$H/security.out"
 printf '{"balanceLeft":0.0,"balanceUnit":"CREDITS","licenseType":"AIP","meta":null,"authType":"","active":true}' > "$H/curl.out"
@@ -88,7 +87,6 @@ h_assert_eq "-q" "$(head -n 1 "$H/curl.argv")" "curl receives -q first to ignore
 h_assert_contains "$(tr '\n' ' ' < "$H/curl.argv")" "--max-time 8" "curl uses bounded per-request timeout"
 h_assert_contains "$(cat "$H/curl.cfg")" 'header = "Authorization: Bearer tok-id"' "sends id_token via curl -K stdin"
 
-# Positive CREDITS balance scales by 1/100000 and omits remaining_percent
 reset_fake
 printf '{"jbAccount":{"id_token":"tok-id"}}' | b64_secret > "$H/security.out"
 printf '{"balanceLeft":1234567.0,"balanceUnit":"CREDITS","licenseType":"AIPU","active":true}' > "$H/curl.out"
@@ -98,7 +96,6 @@ h_assert_eq "UNDEF" "$(jq_get '$d->{remaining_percent}')" "positive balance omit
 h_assert_eq "AI Ultimate" "$(jq_get '$d->{windows}[0]{label}')" "AIPU maps to AI Ultimate"
 h_assert_eq "12.35 credits" "$(jq_get '$d->{windows}[0]{detail}')" "positive credits scaled by 1/100000"
 
-# Singular 1 credit
 reset_fake
 printf '{"jbAccount":{"id_token":"tok-id"}}' | b64_secret > "$H/security.out"
 printf '{"balanceLeft":100000,"balanceUnit":"CREDITS","licenseType":"AIF","active":true}' > "$H/curl.out"
@@ -106,7 +103,6 @@ run_prov
 h_assert_eq "AI Free" "$(jq_get '$d->{windows}[0]{label}')" "AIF maps to AI Free"
 h_assert_eq "1.00 credit" "$(jq_get '$d->{windows}[0]{detail}')" "singular credit suffix"
 
-# USD balance is not scaled by 1/100000
 reset_fake
 printf '{"jbAccount":{"id_token":"tok-id"}}' | b64_secret > "$H/security.out"
 printf '{"balanceLeft":12.5,"balanceUnit":"USD","licenseType":"TRIAL","active":true}' > "$H/curl.out"
@@ -114,7 +110,6 @@ run_prov
 h_assert_eq "Trial" "$(jq_get '$d->{windows}[0]{label}')" "TRIAL maps to Trial"
 h_assert_eq '$12.50' "$(jq_get '$d->{windows}[0]{detail}')" "USD balance formatted without scaling"
 
-# Fallback from rejected id_token to access_token
 reset_fake
 printf '{"jbAccount":{"id_token":"old-id","access_token":"good-access"}}' | b64_secret > "$H/security.out"
 printf '' > "$H/curl.out.1"
@@ -128,7 +123,6 @@ h_assert_contains "$(cat "$H/curl.cfg.1")" 'header = "Authorization: Bearer old-
 h_assert_contains "$(cat "$H/curl.cfg.2")" 'header = "Authorization: Bearer good-access"' "second request used access_token"
 h_assert_eq "0.50 credits" "$(jq_get '$d->{windows}[0]{detail}')" "fallback parsed balance"
 
-# Legacy hex-encoded Keychain secret with simpleToken
 reset_fake
 printf '{"simpleToken":"api-tok"}' | hex_secret > "$H/security.out"
 printf '{"balanceLeft":250000,"balanceUnit":"CREDITS","licenseType":"JUNP","active":true}' > "$H/curl.out"
@@ -137,7 +131,6 @@ h_assert_eq "ok" "$(jq_get '$d->{status}')" "legacy hex secret decoded"
 h_assert_eq "Junie EAP" "$(jq_get '$d->{windows}[0]{label}')" "JUNP maps to Junie EAP"
 h_assert_contains "$(cat "$H/curl.cfg")" 'header = "Authorization: Bearer api-tok"' "simpleToken sent as bearer"
 
-# JUNIE_API_KEY env var skips Keychain
 reset_fake
 printf '1' > "$H/security.rc"
 printf '{"balanceLeft":0,"balanceUnit":"CREDITS","licenseType":"AIP","active":true}' > "$H/curl.out"
@@ -148,7 +141,6 @@ h_assert_eq "no" "$([ -e "$H/security.argv" ] && echo yes || echo no)" "JUNIE_AP
 h_assert_eq "ok" "$(jq_get '$d->{status}')" "JUNIE_API_KEY works without Keychain"
 h_assert_contains "$(cat "$H/curl.cfg")" 'header = "Authorization: Bearer env-key"' "JUNIE_API_KEY sent as bearer"
 
-# Control character injection rejected before invoking curl
 reset_fake
 printf '{"balanceLeft":0,"balanceUnit":"CREDITS","licenseType":"AIP","active":true}' > "$H/curl.out"
 rc=0
@@ -163,14 +155,12 @@ run_prov
 h_assert_eq "error" "$(jq_get '$d->{status}')" "injected Keychain token error status"
 h_assert_eq "no" "$([ -e "$H/curl.argv" ] && echo yes || echo no)" "injected Keychain token never invokes curl"
 
-# Non-44 security exit code maps to KEYCHAIN, not NOT_SIGNED_IN
 reset_fake
 printf '36' > "$H/security.rc"
 run_prov
 h_assert_eq "error" "$(jq_get '$d->{status}')" "locked keychain lookup error status"
 h_assert_eq "Junie's login is in the Keychain; allow access when asked" "$(jq_get '$d->{message}')" "locked keychain lookup message"
 
-# Newline-only secret maps to KEYCHAIN, corrupt JSON maps to KEYCHAIN_BAD
 reset_fake
 printf '\n' > "$H/security.out"
 run_prov
@@ -181,7 +171,6 @@ printf 'not-json' | b64_secret > "$H/security.out"
 run_prov
 h_assert_eq "Couldn't read Junie's saved login" "$(jq_get '$d->{message}')" "corrupt secret does not blame JetBrains"
 
-# Non-finite balanceLeft (1e309 -> Inf in JSON::PP) rejected
 reset_fake
 printf '{"jbAccount":{"id_token":"tok"}}' | b64_secret > "$H/security.out"
 printf '{"balanceLeft":1e309,"balanceUnit":"CREDITS","licenseType":"AIP","active":true}' > "$H/curl.out"
@@ -189,7 +178,6 @@ run_prov
 h_assert_eq "error" "$(jq_get '$d->{status}')" "Inf balance rejected"
 h_assert_eq "Unexpected response from JetBrains" "$(jq_get '$d->{message}')" "Inf balance message"
 
-# Negative USD sign placement and rounded-to-1.00 singular credit
 reset_fake
 printf '{"jbAccount":{"id_token":"tok"}}' | b64_secret > "$H/security.out"
 printf '{"balanceLeft":-1.5,"balanceUnit":"USD","licenseType":"AIP","active":true}' > "$H/curl.out"
@@ -202,7 +190,6 @@ printf '{"balanceLeft":99999.9,"balanceUnit":"CREDITS","licenseType":"AIP","acti
 run_prov
 h_assert_eq "1.00 credit" "$(jq_get '$d->{windows}[0]{detail}')" "rounded 1.00 uses singular credit"
 
-# JUNIE_HOME="///" normalizes to "/"
 reset_fake
 printf '{"jbAccount":{"id_token":"tok"}}' | b64_secret > "$H/security.out"
 printf '{"balanceLeft":0,"balanceUnit":"CREDITS","licenseType":"AIP","active":true}' > "$H/curl.out"
@@ -211,7 +198,6 @@ rc=0
 h_assert_eq 0 "$rc" "JUNIE_HOME=/// exits 0"
 h_assert_contains "$(cat "$H/security.argv")" "$(/usr/bin/perl -MDigest::SHA=sha256_hex -e 'print sha256_hex("/") . "jb-account-stored"')" "/// normalizes to /"
 
-# Not signed in
 reset_fake
 printf '44' > "$H/security.rc"
 run_prov
@@ -219,7 +205,6 @@ h_assert_eq 0 "$rc" "not signed in exits 0 with error JSON"
 h_assert_eq "error" "$(jq_get '$d->{status}')" "not signed in error status"
 h_assert_eq 'Not signed in: run "junie" to sign in' "$(jq_get '$d->{message}')" "not signed in message"
 
-# Keychain present but locked/denied on -w
 reset_fake
 printf '0' > "$H/security.rc"
 printf '36' > "$H/security.w.rc"
@@ -227,7 +212,6 @@ run_prov
 h_assert_eq "error" "$(jq_get '$d->{status}')" "locked keychain error status"
 h_assert_eq "Junie's login is in the Keychain; allow access when asked" "$(jq_get '$d->{message}')" "locked keychain message"
 
-# Expired token (401)
 reset_fake
 printf '{"jbAccount":{"id_token":"expired"}}' | b64_secret > "$H/security.out"
 printf '' > "$H/curl.out"
@@ -236,7 +220,6 @@ run_prov
 h_assert_eq "error" "$(jq_get '$d->{status}')" "expired token error status"
 h_assert_eq 'Signed out or expired: run "junie" to sign in again' "$(jq_get '$d->{message}')" "expired token message"
 
-# Inactive / NONE license
 reset_fake
 printf '{"jbAccount":{"id_token":"tok"}}' | b64_secret > "$H/security.out"
 printf '{"balanceLeft":0.0,"balanceUnit":"CREDITS","licenseType":"NONE","active":false}' > "$H/curl.out"
@@ -244,7 +227,6 @@ run_prov
 h_assert_eq "error" "$(jq_get '$d->{status}')" "no license error status"
 h_assert_eq "No active JetBrains AI license" "$(jq_get '$d->{message}')" "no license message"
 
-# Offline curl failure
 reset_fake
 printf '{"jbAccount":{"id_token":"tok"}}' | b64_secret > "$H/security.out"
 printf '6' > "$H/curl.rc"
@@ -252,7 +234,6 @@ run_prov
 h_assert_eq "error" "$(jq_get '$d->{status}')" "offline error status"
 h_assert_eq "Couldn't reach JetBrains (offline?)" "$(jq_get '$d->{message}')" "offline message"
 
-# Unexpected balanceLeft type
 reset_fake
 printf '{"jbAccount":{"id_token":"tok"}}' | b64_secret > "$H/security.out"
 printf '{"balanceLeft":"oops","balanceUnit":"CREDITS","licenseType":"AIP","active":true}' > "$H/curl.out"
@@ -260,7 +241,6 @@ run_prov
 h_assert_eq "error" "$(jq_get '$d->{status}')" "bad type error status"
 h_assert_eq "Unexpected response from JetBrains" "$(jq_get '$d->{message}')" "bad type message"
 
-# Active license with null balance reports Balance unavailable
 reset_fake
 printf '{"jbAccount":{"id_token":"tok"}}' | b64_secret > "$H/security.out"
 printf '{"balanceLeft":null,"balanceUnit":null,"licenseType":"AIP","active":true}' > "$H/curl.out"
